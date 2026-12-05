@@ -1,4 +1,4 @@
-# Phillips Curve Disinflation Proposal: "Behind the Curve"
+# Phillips Curve Proposal: Supply Shocks and Credibility Erosion
 
 **Status:** Proposal stage, awaiting professor approval. No simulation code will be written until the proposal is approved.
 
@@ -6,43 +6,46 @@
 
 Based on Mankiw, Chapter 16 (Phillips curve, Okun's law, adaptive vs. anchored expectations, sacrifice ratio):
 
-> When inflation starts above target, does waiting a few periods before tightening demand reduce early unemployment costs, or does it end up requiring a bigger output and unemployment sacrifice later to hit the same inflation goal?
+> If a central bank starts with anchored inflation expectations and an adverse supply shock hits, how much more output and unemployment must be sacrificed if inflation expectations slip (unanchor) compared to when expectations stay anchored?
 
 ## Project plan
 
 1. **Proposal (current step):** model, scenarios, calibration, and robustness checks below.
 2. **After approval:** write a 40-period (annual) simulation in Python (`numpy`, `pandas`, `matplotlib`, `pytest`).
-3. **Experiment:** at t = 0 inflation is 5% and demand is running hot (unemployment 0.5 points below the natural rate). The central bank's goal is 2%. It either tightens immediately (D = 0) or waits D ∈ {2, 4, 6} periods first.
-4. **Expectation regimes:** compare delay costs when expectations are (a) adaptive, (b) anchored with credibility that stays fixed, and (c) anchored with credibility that erodes while the bank waits.
-5. **Outcomes:** early vs. later unemployment costs, gross and net sacrifice, peak unemployment, peak inflation, and time to reach the target.
-6. **Validation:** check the immediate-tightening case against the closed-form solution below before reporting any results.
-7. **Robustness:** sensitivity to how fast credibility erodes (δ) and to the Phillips curve slope (β). See Section 6.
+3. **Experiment:** the economy starts at the target (2% inflation, unemployment at the natural rate) with mostly anchored expectations. At t = 1 an adverse supply shock adds 2 pp to inflation and fades by half each year.
+4. **Scenarios:** credibility **holds** (λ stays at its starting value) vs. credibility **erodes** (λ falls each period inflation runs above target).
+5. **Outcomes:** cumulative unemployment and output cost of returning inflation to the target, the extra cost from erosion (eroding − holding), peak unemployment, cumulative excess inflation, credibility remaining, and years to return to target.
+6. **Validation:** check the credibility-holds case against the closed-form solution below before reporting any results.
+7. **Robustness:** sensitivity to the erosion speed (δ), shock size, and starting credibility. See Section 6.
 
 ## The model (annual periods, t = 0…40)
 
-Five equations, staying within the Mankiw Chapter 16 framework. Equation (3) is the only addition: it lets credibility fall while the central bank waits.
+Six equations, staying within the Mankiw Chapter 16 framework.
 
 ```
 (1) Phillips curve:   π_t = π^e_t − β (u_t − u^n) + v_t
-(2) Expectations:     π^e_t = λ_t π* + (1 − λ_t) π_{t−1}
-(3) Credibility:      λ_t = max(0, λ_{t−1} − δ·1[t ≤ D]),   λ_0 = λ̄
-(4) Policy rule:      u_t − u^n = −h                   if t ≤ D   (waiting: demand stays hot)
-                      u_t − u^n = φ (π^e_t − π*)       if t > D   (tightening)
-(5) Okun's law (gap): (Y_t − Y*_t) / Y*_t = −κ (u_t − u^n)
+(2) Supply shock:     v_1 = s,   v_t = ρ_v v_{t−1}  for t ≥ 2   (v_0 = 0)
+(3) Expectations:     π^e_t = λ_t π* + (1 − λ_t) π_{t−1}
+(4) Credibility:      λ_t = max(0, λ_{t−1} − δ · max(0, π_{t−1} − π*)),   λ_0 = λ̄
+(5) Policy rule:      u_t − u^n = φ (π^e_t − π*)
+(6) Okun's law (gap): (Y_t − Y*_t) / Y*_t = −κ (u_t − u^n)
 ```
 
-**Order of calculation each period:** λ_t → π^e_t (predetermined) → u_t → π_t → output gap. The system is recursive, so nothing has to be solved simultaneously.
+- Equation (4) is the mechanism being tested. Each percentage point of above-target inflation last period costs the central bank δ of credibility.
+- δ = 0 means credibility holds.
 
-**Closed form for immediate tightening** (used to test the code). Let x_t = π_t − π*:
+**Order of calculation each period:** v_t → λ_t → π^e_t (predetermined) → u_t → π_t → output gap. The system is recursive, so nothing has to be solved simultaneously.
+
+**Closed form when credibility holds** (δ = 0, used to test the code). Let x_t = π_t − π*:
 
 ```
-x_t = ρ x_{t−1},   ρ = (1 − λ̄)(1 − βφ)
-Cumulative unemployment = φ(1 − λ̄)(x_0 − x_T) / (1 − ρ)
+x_t = ρ x_{t−1} + v_t,   ρ = (1 − λ̄)(1 − βφ)
+Cumulative unemployment ≈ φ(1 − λ̄) · s / [(1 − ρ_v)(1 − ρ)]
 ```
 
-**Adaptive-case identity (a second code check):** with λ = 0, Σ (u_t − u^n) = (π_0 − π_T) / β, whatever the delay is.
+At baseline values this gives 0.91 point-years.
 
-**Stability:** once tightening starts, ρ = (1 − λ_D)(1 − βφ). Keep 0 < βφ < 1 for monotone convergence. If βφ > 1, inflation overshoots below the target and oscillates.
+**Stability:** ρ = (1 − λ_t)(1 − βφ). Keep 0 < βφ < 1 for monotone convergence. Erosion raises ρ (slower convergence) but cannot make the system unstable, because λ_t stays between 0 and 1.
 
 ### Variables
 
@@ -51,79 +54,72 @@ Cumulative unemployment = φ(1 − λ̄)(x_0 − x_T) / (1 − ρ)
 | π_t | Inflation (%) |
 | π^e_t | Expected inflation for period t, formed at the end of t − 1 |
 | λ_t | Credibility: weight on the target in expectations |
+| v_t | Supply shock (pp added to inflation) |
 | u_t | Unemployment rate (%) |
 | (Y_t − Y*_t)/Y*_t | Output gap (% of potential) |
 
 ### Scenarios
 
-| Regime | λ̄ | δ | Delays D |
-|---|---|---|---|
-| A. Adaptive | 0 | 0 | 0, 2, 4, 6 |
-| B. Anchored, credibility fixed | 0.5 | 0 | 0, 2, 4, 6 |
-| C. Anchored, credibility erodes while waiting | 0.5 | 0.1 | 0, 2, 4, 6 |
+| Scenario | λ̄ | δ | Shock s | Persistence ρ_v |
+|---|---|---|---|---|
+| Credibility holds | 0.8 | 0 | 2 pp | 0.5 |
+| Credibility erodes (moderate) | 0.8 | 0.1 | 2 pp | 0.5 |
+| Credibility erodes (fast) | 0.8 | 0.2 | 2 pp | 0.5 |
 
 ### Outcome measures
 
-- **Early cost:** Σ (u_t − u^n) over t = 1–5. A negative value means the economy stayed below the natural rate (a temporary boom).
-- **Later cost:** Σ (u_t − u^n) over t = 6–40.
-- **Gross unemployment cost:** sum of positive gaps only (point-years of unemployment above the natural rate).
-- **Net unemployment cost:** sum of all gaps (booms offset busts).
-- **Output cost:** κ × the corresponding unemployment cost, in % of one year's GDP.
-- **Sacrifice ratio:** output cost ÷ achieved disinflation (π_0 − π_40).
-- **Peak unemployment gap, peak inflation, and years until inflation stays within 0.1 pp of the target.**
+- **Employment cost:** Σ (u_t − u^n), in point-years
+- **Output cost:** κ × employment cost, in % of one year's GDP
+- **Extra cost of unanchoring:** eroding − holding, also reported as a multiple of the holding cost
+- **Peak unemployment gap, peak inflation, cumulative excess inflation Σ (π_t − π*), λ at t = 40, and years until inflation stays within 0.1 pp of the target**
 
 ## Parameter table
 
 | Parameter | Meaning | Baseline | Sensitivity range | Source / reason |
 |---|---|---|---|---|
-| π_0 | Initial inflation | 5% | n/a | Starts 3 pp above the target |
-| π* | Inflation target | 2% | n/a | Fed's long-run target (adopted 2012) |
+| π* | Inflation target (= π_0) | 2% | n/a | Fed's long-run target (adopted 2012) |
 | u^n | Natural rate of unemployment | 4.4% | n/a | CBO noncyclical rate (verify current vintage); affects levels only |
-| h | How far unemployment sits below u^n while the bank waits | 0.5 pp | 0, 0.5, 1 | Represents an overheated economy; h = 0 isolates pure timing |
-| D | Delay before tightening | 0 | 0, 2, 4, 6 | The policy experiment |
+| s | Initial supply shock | 2 pp | 1, 2, 3 | Illustrative. Energy, food, and supply-chain shocks drove much of the initial 2021–22 inflation surge (Blanchard & Bernanke, 2023) |
+| ρ_v | Shock persistence | 0.5 | 0, 0.5, 0.75 | The shock fades by half each year; ρ_v = 0 is a one-time price-level shock |
 | β | Phillips curve slope | 0.4 | 0.1–0.5 | Implied by Mankiw's sacrifice ratio of 5 and κ = 2; recent estimates are flatter (Hazell, Herreño, Nakamura & Steinsson, 2022) |
 | κ | Okun coefficient | 2 | n/a | Mankiw's Okun's law; Ball, Leigh & Loungani (2017) |
-| λ̄ | Starting credibility | 0 or 0.5 | 0, 0.25, 0.5, 0.75 | Adaptive benchmark vs. partly anchored; evidence of post-1990s anchoring (Bernanke, 2007) |
-| δ | Credibility lost per period of waiting | 0.1 | 0, 0.05, 0.1, 0.2 | No direct empirical estimate; treated as a scenario parameter and tested in Section 6 |
-| φ | Policy aggressiveness once tightening begins | 1.0 | 0.5–2 | Policy choice. Keep βφ < 1 to avoid oscillation |
-| v_t | Supply shock | 0 | n/a | Isolates the role of policy timing |
-| T | Horizon | 40 years | 20–50 | Long enough for every delay scenario to reach the target |
+| λ̄ | Starting credibility | 0.8 | 0.5, 0.8, 1 | Mostly anchored, reflecting evidence of post-1990s anchoring (Bernanke, 2007) |
+| δ | Credibility lost per pp of above-target inflation | 0.1 | 0, 0.05, 0.1, 0.2 | No direct empirical estimate; treated as a scenario parameter and tested in Section 6 |
+| φ | Policy response to expected inflation | 1.0 | 0.5–2 | Policy choice. Keep βφ < 1 to avoid oscillation |
+| T | Horizon | 40 years | 20–50 | Every scenario returns to the target within about 11 years |
 
 ## Expected outcomes (preliminary, from a hand calculation)
 
-These are what the equations imply at baseline values (β = 0.4, φ = 1, h = 0.5). The final simulation will confirm them.
+These are what the equations imply at baseline values (λ̄ = 0.8, s = 2, ρ_v = 0.5, β = 0.4, φ = 1). The final simulation will confirm them.
 
-Unemployment costs are in point-years.
-
-| Regime | D | Early cost (t = 1–5) | Later cost (t = 6–40) | Gross cost | Net cost | Peak unemployment gap | Peak inflation | Years to target |
-|---|---|---|---|---|---|---|---|---|
-| A. Adaptive | 0 | 6.9 | 0.6 | 7.5 | 7.5 | 3.0 | 5.0% | 7 |
-| A. Adaptive | 4 | 1.8 | 5.7 | 9.5 | 7.5 | 3.8 | 5.8% | 12 |
-| A. Adaptive | 6 | −2.5 | 10.0 | 10.5 | 7.5 | 4.2 | 6.2% | 14 |
-| B. Fixed credibility | 0 | 2.1 | 0.0 | 2.1 | 2.1 | 1.5 | 5.0% | 3 |
-| B. Fixed credibility | 4 | −1.7 | 0.1 | 0.4 | −1.6 | 0.3 | 5.0% | 6 |
-| C. Eroding credibility | 0 | 2.1 | 0.0 | 2.1 | 2.1 | 1.5 | 5.0% | 3 |
-| C. Eroding credibility | 4 | −0.6 | 1.6 | 3.0 | 1.0 | 1.4 | 5.0% | 9 |
-| C. Eroding credibility | 6 | −2.5 | 4.3 | 4.8 | 1.8 | 1.9 | 5.0% | 12 |
+| Scenario | Unemployment cost (point-years) | Output cost (% of GDP) | Peak unemployment gap | Cumulative excess inflation | λ at t = 40 | Years to target |
+|---|---|---|---|---|---|---|
+| Credibility holds (δ = 0) | 0.9 | 1.8 | 0.4 | 4.5 | 0.80 | 6 |
+| Moderate erosion (δ = 0.1) | 3.4 | 6.9 | 0.8 | 6.1 | 0.19 | 8 |
+| Fast erosion (δ = 0.2) | 7.8 | 15.5 | 1.6 | 8.7 | 0.00 | 10 |
 
 ### What these imply
 
-1. **Waiting always reduces early costs.** In every regime, early unemployment falls as D rises.
-2. **Adaptive expectations: delay moves costs later, it doesn't add to them.** Inflation drifts up by βh = 0.2 pp per year of waiting, so the later recession is deeper (higher peak unemployment, gross cost up by D × h). But the net cost is unchanged at 7.5 point-years, because the early boom exactly pays for the later bust. Whether delay is "worse" depends on whether you count gross or net cost, and on discounting.
-3. **Fixed credibility makes waiting look free.** Anchored expectations pull inflation down even without tightening. This shows the model needs equation (3) to capture the behind-the-curve risk.
-4. **Eroding credibility produces the behind-the-curve penalty.** Each period of waiting raises the cost of the eventual disinflation, so both later and gross costs rise with D.
+1. **Unanchoring multiplies the cost.** With moderate erosion the unemployment cost is about **3.8 times** the cost when credibility holds. With fast erosion it is about **8.5 times**.
+2. **Large shocks are disproportionately dangerous.**
+   - When credibility holds, cost grows in proportion to the shock: 0.45, 0.91, 1.36 point-years for s = 1, 2, 3.
+   - When it erodes (δ = 0.1), cost grows much faster: 0.92, 3.44, 9.33.
+   - Bigger shocks push inflation further above target, which erodes more credibility, which makes inflation harder to bring down.
+3. **Inflation peaks at the same level (4%) in every scenario.** The shock hits before policy or expectations can react. The difference between scenarios is how long it takes to get back to target, and what that costs.
+4. **Full anchoring is a benchmark, not a result.** With λ̄ = 1 and δ = 0, the central bank never needs to tighten. Inflation simply follows the shock back to target, at zero unemployment cost. Starting at λ̄ = 0.8 keeps the holding case realistic.
 
 ### Known limitations
 
-- δ is the parameter that drives the result, and it has no solid empirical estimate.
-- The policy rule switches regimes abruptly at t = D. A real central bank would phase in tightening.
-- There's no discounting. Discounting future costs would favor waiting.
-- The natural rate is fixed (no hysteresis). A deeper later recession could raise u^n, which would strengthen the case against waiting.
+- δ drives the result and has no solid empirical estimate.
+- Lost credibility never recovers in this model. A rebuilding term could be added as an extension.
+- The policy rule responds to expected inflation, not to the shock itself. The model does not study whether the bank should "look through" the shock.
+- The natural rate is fixed (no hysteresis), and nothing is discounted.
 
 ## Section 6: sensitivity checks
 
-1. **Credibility erosion (primary):** δ ∈ {0, 0.05, 0.1, 0.2} × D ∈ {0, 2, 4, 6}, with λ̄ = 0.5. This finds the threshold δ above which delay raises the net sacrifice, i.e. when the answer to the research question flips.
-2. **Phillips curve slope (secondary):** β ∈ {0.1, 0.2, 0.4, 0.5} for D = 0 and D = 4. A flatter curve makes every point of extra inflation more expensive to remove. Flag any case where π_40 is more than 0.05 pp above the target as "not converged."
+1. **Erosion speed (primary):** δ ∈ {0, 0.05, 0.1, 0.2} × s ∈ {1, 2, 3}, with λ̄ = 0.8. This tests whether the cost of unanchoring rises faster than the shock size, as the hand calculation suggests.
+2. **Starting credibility (secondary):** λ̄ ∈ {0.5, 0.8}. Hand calculation: with δ = 0.1, the cost rises from 0.9 to 3.4 point-years at λ̄ = 0.8, and from 2.9 to 8.0 at λ̄ = 0.5.
+3. **Phillips curve slope:** β ∈ {0.1, 0.2, 0.4, 0.5}. Flag any case where π_40 is more than 0.05 pp from the target as "not converged."
 
 ## Folder layout
 
