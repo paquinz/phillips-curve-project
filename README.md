@@ -118,7 +118,10 @@ These are what the equations imply at baseline values (λ̄ = 0.8, s = 2, ρ_v =
 ## Section 6: sensitivity checks
 
 1. **Erosion speed (primary):** δ ∈ {0, 0.05, 0.1, 0.2} × s ∈ {1, 2, 3}, with λ̄ = 0.8. This tests whether the cost of unanchoring rises faster than the shock size, as the hand calculation suggests.
-2. **Starting credibility (secondary):** λ̄ ∈ {0.5, 0.8}. Hand calculation: with δ = 0.1, the cost rises from 0.9 to 3.4 point-years at λ̄ = 0.8, and from 2.9 to 8.0 at λ̄ = 0.5.
+2. **Starting credibility (secondary):** λ̄ ∈ {0.5, 0.8, 1}. Hand calculation, comparing credibility holding with eroding at δ = 0.1:
+   - λ̄ = 1 (full anchoring benchmark): 0 → 1.5 point-years. Erosion is costly even when the central bank starts fully credible.
+   - λ̄ = 0.8: 0.9 → 3.4 point-years.
+   - λ̄ = 0.5: 2.9 → 8.0 point-years.
 3. **Phillips curve slope:** β ∈ {0.1, 0.2, 0.4, 0.5}. Flag any case where π_40 is more than 0.05 pp from the target as "not converged."
 
 ## Folder layout
