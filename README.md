@@ -1,6 +1,6 @@
 # Phillips Curve Proposal: Supply Shocks and Credibility Erosion
 
-**Status:** Proposal stage, awaiting professor approval. No simulation code will be written until the proposal is approved.
+**Status:** Proposal approved. The simulation (`src/simulate.py`) is written and tested; results are in `output/`.
 
 ## Research question
 
@@ -10,8 +10,8 @@ Based on Mankiw, Chapter 16 (Phillips curve, Okun's law, adaptive vs. anchored e
 
 ## Project plan
 
-1. **Proposal (current step):** model, scenarios, calibration, and robustness checks below.
-2. **After approval:** write a 40-period (annual) simulation in Python (`numpy`, `pandas`, `matplotlib`, `pytest`).
+1. **Proposal (approved):** model, scenarios, calibration, and robustness checks below.
+2. **Simulation (done):** a 40-period (annual) simulation in Python (`numpy`, `pandas`, `matplotlib`, `pytest`). See "How to run" below.
 3. **Experiment:** the economy starts at the target (2% inflation, unemployment at the natural rate) with mostly anchored expectations. At t = 1 an adverse supply shock adds 2 pp to inflation and fades by half each year.
 4. **Scenarios:** credibility **holds** (λ stays at its starting value) vs. credibility **erodes** (λ falls each period inflation runs above target).
 5. **Outcomes:** cumulative unemployment and output cost of returning inflation to the target, the extra cost from erosion (eroding − holding), peak unemployment, cumulative excess inflation, credibility remaining, and years to return to target.
@@ -88,9 +88,9 @@ At baseline values this gives 0.91 point-years.
 | φ | Policy response to expected inflation | 1.0 | 0.5–2 | Policy choice. Keep βφ < 1 to avoid oscillation |
 | T | Horizon | 40 years | 20–50 | Every scenario returns to the target within about 11 years |
 
-## Expected outcomes (preliminary, from a hand calculation)
+## Expected outcomes
 
-These are what the equations imply at baseline values (λ̄ = 0.8, s = 2, ρ_v = 0.5, β = 0.4, φ = 1). The final simulation will confirm them.
+These are what the equations imply at baseline values (λ̄ = 0.8, s = 2, ρ_v = 0.5, β = 0.4, φ = 1). The simulation reproduces every value below (checked in `tests/test_simulate.py`); full results are in `output/baseline_summary.csv`.
 
 | Scenario | Unemployment cost (point-years) | Output cost (% of GDP) | Peak unemployment gap | Cumulative excess inflation | λ at t = 40 | Years to target |
 |---|---|---|---|---|---|---|
@@ -124,11 +124,39 @@ These are what the equations imply at baseline values (λ̄ = 0.8, s = 2, ρ_v =
    - λ̄ = 0.5: 2.9 → 8.0 point-years.
 3. **Phillips curve slope:** β ∈ {0.1, 0.2, 0.4, 0.5}. Flag any case where π_40 is more than 0.05 pp from the target as "not converged."
 
+## How to run
+
+From the project folder (first time only, create the environment):
+
+```
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Then:
+
+```
+.venv/bin/python src/simulate.py    # runs all scenarios, writes output/
+.venv/bin/python -m pytest          # checks the model against the closed form and expected outcomes
+```
+
 ## Folder layout
 
 ```
 phillips-curve-project/
-├── README.md      # this file: project plan, model, parameters
-├── src/           # simulation code (after proposal approval)
-└── output/        # generated tables (CSV) and figures (PNG)
+├── README.md             # this file: project plan, model, parameters
+├── requirements.txt      # numpy, pandas, matplotlib, pytest
+├── src/
+│   └── simulate.py       # the six-equation model, outcome measures, Section 6 checks, figures
+├── tests/
+│   └── test_simulate.py  # validation against the closed form and README expected outcomes
+└── output/               # generated tables (CSV) and figures (PNG)
+    ├── baseline_paths.csv             # period-by-period paths, all three scenarios
+    ├── baseline_summary.csv           # outcome measures and cost multiples
+    ├── sensitivity_erosion_shock.csv  # Section 6.1
+    ├── sensitivity_credibility.csv    # Section 6.2
+    ├── sensitivity_slope.csv          # Section 6.3
+    ├── parameters_used.txt            # baseline parameter values for the run
+    ├── fig1_baseline_paths.png        # inflation, unemployment, credibility, output gap
+    └── fig2_cost_vs_shock.png         # unemployment cost by shock size and erosion speed
 ```
